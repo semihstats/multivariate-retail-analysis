@@ -1,0 +1,41 @@
+/* =========================================================
+   FAKTÖR ANALİZİ - CSV VERİ SETİ İLE
+   ========================================================= */
+
+/* 1) Veri setinin CSV’den içe aktarılması */
+proc import datafile="~/CDA/data.csv"
+    out=work.market
+    dbms=csv
+    replace;
+    getnames=yes;
+run;
+
+/* 2) Faktör analizi için kullanılacak değişkenlerin seçimi */
+data work.market_fa;
+    set work.market;
+    /* İsteğe bağlı: eksik değerler varsa gözlemleri çıkar */
+    if cmiss(of Store_Size_m2 Employees Energy_Cost_Monthly_EUR Supply_Cost_EUR
+              Spoilage_Rate Avg_Delivery_Time_days Customer_Satisfaction Shelf_Fill_Rate) then delete;
+run;
+
+/* 3) Temel istatistikler ve korelasyon matrisi (rapor için) */
+proc corr data=work.market_fa plots=matrix(histogram);
+    var Store_Size_m2 Employees Energy_Cost_Monthly_EUR Supply_Cost_EUR
+        Spoilage_Rate Avg_Delivery_Time_days Customer_Satisfaction Shelf_Fill_Rate;
+run;
+
+/* 4) Faktör Analizi */
+proc factor data=work.market_fa
+            method=principal   /* Temel bileşenler analizi */
+            rotate=varimax      /* Varimax rotasyonu */
+            nfactors=4          /* İstenirse faktör sayısı otomatik de bulunabilir */
+            out=factor_scores;  /* Faktör skorları veri setine eklenir */
+    var Store_Size_m2 Employees Energy_Cost_Monthly_EUR Supply_Cost_EUR
+        Spoilage_Rate Avg_Delivery_Time_days Customer_Satisfaction Shelf_Fill_Rate;
+    title "Faktör Analizi: Market Performans ve Operasyonel Göstergeler";
+run;
+
+/* 5) Faktör yükleri ve varyans açıklaması raporu */
+proc print data=factor_scores(obs=10);
+    title "Örnek Faktör Skorları (İlk 10 Gözlem)";
+run;

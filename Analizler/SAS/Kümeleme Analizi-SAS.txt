@@ -1,0 +1,64 @@
+/*Hiyerarşik Kümeleme Analizi*/
+proc cluster data=import method=ward outtree=ward ; 
+
+/*method="average","complete", "single" ya da "centroid" */
+/*SIMPLE basit istatistikelri verir,
+  RMSSTD her küme için root-mean-square standard deviation verir, 
+  ID Food_Item; /*ID gözlemlerin isimlerini görüntülemek için*/
+VAR Calories Protein Fat Calcium Iron; /*Analize girecek değişkenlerin adları*/
+run;
+
+/* Dendrogramı çizdirme */
+proc tree data=ward;
+run;
+
+/*25. Satırın veri setinden çıkarılması*/
+
+data import2; 
+  set import;
+  if _n_=25 then delete;
+run;
+
+
+/*25. Satırın veri setinden çıkarılmasından sonra tekrardan hiyerarşik kümeleme uygulanması*/
+
+proc cluster data=IMPORT2  method=centroid  out=tree; 
+ID Food_Item; /*ID gözlemlerin isimlerini görüntülemek için*/
+VAR Calories Protein Fat Calcium Iron; /*Analize girecek değişkenlerin adları*/
+run;
+
+
+
+
+								/*K-MEANS KÜMELEME ANALİZİ*/
+proc fastclus data=WORK.IMPORT2 maxiter=10 maxclusters=3 list distance out=clust; 
+	var Calories Protein Fat Calcium Iron;
+	id Food_Item;
+run;
+/*maxcluster=k
+ list= Gözlemlerin hangi kümeye atandığı listesini çıktıya ekler
+ distance=Küme merkezleri arasındaki uzaklığı çıktıya ekler 
+ out= Küme atanmalarını ve küme merkezine olan uzaklıklarını veri setine kaydeder (clust adında) */
+
+
+
+/*Değişkenlerin kümelemede anlamlı olup olmadığını görmek için glm komutu kullanılıyor */
+proc glm data=clust; 
+class cluster;
+model Calcium=cluster;
+run;
+
+proc glm data=clust; 
+class cluster;
+model Calories=cluster;
+run;
+
+proc glm data=clust; 
+class cluster;
+model Fat=cluster;
+run;
+
+proc glm data=clust; 
+class cluster;
+model Iron=cluster;
+run;

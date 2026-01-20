@@ -1,0 +1,51 @@
+/* =========================================================
+   GENEL VERİ TANITIMI VE TEMEL İSTATİSTİKLER
+   ========================================================= */
+
+/* 1) Veri setinin CSV’den içe aktarılması */
+proc import datafile="~/CDA/data.csv"
+    out=work.market
+    dbms=csv
+    replace;
+    getnames=yes;
+run;
+
+/* 2) Veri setinin yapısının incelenmesi */
+proc contents data=work.market;
+run;
+
+/* 3) Kategorik değişkenler için frekans tabloları */
+proc freq data=work.market;
+   tables Chain Region City / nocum nopercent;
+run;
+
+/* 4) Sayısal değişkenler için temel tanımlayıcı istatistikler */
+proc means data=work.market n mean std min max;
+   var Store_Size_m2
+       Employees
+       Inventory_Turnover
+       Avg_Delivery_Time_days
+       Supply_Cost_EUR
+       Shelf_Fill_Rate
+       Spoilage_Rate
+       Annual_Sales_EUR
+       Customer_Satisfaction
+       Avg_Transaction_Value_EUR
+       Weekly_Footfall
+       Energy_Cost_Monthly_EUR
+       Online_Order_Percentage
+       Local_Supplier_Percentage;
+run;
+
+/* 5) Medyan ve çeyrek değerler (rapor için ek çıktı) */
+proc univariate data=work.market;
+   var Inventory_Turnover
+       Supply_Cost_EUR
+       Annual_Sales_EUR
+       Avg_Transaction_Value_EUR
+       Online_Order_Percentage;
+run;
+
+/* 6) Eksik gözlem kontrolü */
+proc means data=work.market n nmiss;
+run;

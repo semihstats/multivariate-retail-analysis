@@ -1,0 +1,153 @@
+---
+title: "TBA"
+author: "semih"
+date: "`r Sys.Date()`"
+output: html_document
+---
+# 1. Temel Bileşenler Analizi (Principal Components Analysis)  
+
+Bu bölümde, perakende operasyonlarına ilişkin çok sayıda değişkenin içerdiği bilgiyi daha az sayıda bileşen altında toplamak amacıyla Temel Bileşenler Analizi (TBA) uygulanmıştır. TBA, değişkenler arasındaki toplam varyansı maksimize eden doğrusal bileşenler oluşturarak veri setinin daha sade ve yorumlanabilir bir yapıya dönüştürülmesini amaçlamaktadır.    
+
+## 1.1 Gerekli Paketler  
+```{r}
+library(tidyverse)
+library(psych)
+library(corrplot)
+library(PerformanceAnalytics)
+library(Hmisc)
+library(matlib)
+library(factoextra)
+library(readxl)
+```
+
+## 1.2 Veri Seti ve Değişkenler    
+
+```{r}
+data <- read_excel("estonian_supermarket_efficiency.xlsx")
+
+pca_data <- data %>%
+  dplyr::select(
+    Store_Size_m2,
+    Employees,
+    Avg_Delivery_Time_days,
+    Supply_Cost_EUR,
+    Shelf_Fill_Rate,
+    Spoilage_Rate,
+    Annual_Sales_EUR,
+    Customer_Satisfaction,
+    Weekly_Footfall,
+    Energy_Cost_Monthly_EUR
+  )
+```
+Analizde kullanılan değişkenler, mağaza ölçeği, operasyonel süreçler, maliyet yapısı ve müşteri algısını temsil eden nicel göstergelerden oluşmaktadır.  
+
+## 1.3 Korelasyon Matrisi ve İncelenmesi  
+
+```{r}
+chart.Correlation(pca_data, histogram = TRUE, pch = 19)
+```
+```{r}
+corrplot(cor(pca_data), method = "circle")
+```
+```{r}
+cor_mat <- cor(pca_data)
+cor_mat
+```
+Değişkenler arasında anlamlı korelasyonların bulunması, Temel Bileşenler Analizi uygulanabilirliği açısından olumlu bir durumdur.  
+
+## 1.4 Korelasyon Matrisinin Determinantı ve Tersi  
+
+```{r}
+det(cor_mat)
+```
+Determinant değerinin sıfıra yakın olması, değişkenler arasında belirli düzeyde ilişki bulunduğunu göstermektedir.  
+```{r}
+inv_cor <- inv(cor_mat)
+colnames(inv_cor) <- rownames(inv_cor) <- colnames(cor_mat)
+inv_cor
+```
+Korelasyon matrisinin tersinin köşegen elemanları, bazı değişkenler arasında görece yüksek doğrusal ilişkilere işaret etse de, TBA uygulanmasını engelleyecek düzeyde bir sorun bulunmamaktadır.  
+
+## 1.5 KMO ve Bartlett Küresellik Testleri  
+
+```{r}
+KMO(pca_data)
+```
+Kaiser-Meyer-Olkin (KMO) testi, örneklemin Temel Bileşenler Analizi için yeterli olduğunu göstermektedir.  
+
+```{r}
+cortest.bartlett(cor_mat, n = nrow(pca_data))
+```
+Bartlett küresellik testinin anlamlı çıkması, korelasyon matrisinin birim matris olmadığını ve değişkenler arasında yeterli düzeyde ilişki bulunduğunu göstermektedir.  
+
+## 1.6 Temel Bileşenler Analizi (PCA)  
+
+```{r}
+fit_pca <- prcomp(pca_data, scale = TRUE)
+```
+Analizde korelasyon matrisi üzerinden çalışılabilmesi için değişkenler standartlaştırılmıştır.  
+
+## 1.7 Özdeğerler ve Açıklanan Varyans  
+
+```{r}
+summary(fit_pca)
+```
+```{r}
+(fit_pca$sdev)^2
+```
+```{r}
+((fit_pca$sdev)^2) / ncol(pca_data)
+```
+Elde edilen özdeğerler incelendiğinde, ilk birkaç bileşenin toplam varyansın önemli bir kısmını açıkladığı görülmektedir.     
+
+## 1.8 Scree Plot ve Bileşen Sayısının Belirlenmesi    
+
+  
+```{r}
+plot(fit_pca, type = "line")
+```
+```{r}
+fviz_eig(fit_pca)
+```
+Scree Plot grafiği incelendiğinde, belirli bir noktadan sonra özdeğerlerdeki düşüşün yavaşladığı görülmektedir. Bu durum, analizde tutulacak bileşen sayısının belirlenmesinde yol gösterici olmaktadır.  
+
+## 1.9 Seçilen Bileşenlerin Yükleri 
+
+```{r}
+fit_pca$rotation[, 1:3]
+```
+Bu yükler, her bir değişkenin ilgili bileşene yaptığı katkıyı göstermektedir. Yük değeri arttıkça, değişkenin o bileşeni temsil etme gücü de artmaktadır.  
+
+## 1.10 Bileşen Skorları ve Endeks Oluşturma  
+
+```{r}
+pca_data$PC1 <- fit_pca$x[,1]
+pca_data$PC2 <- fit_pca$x[,2]
+pca_data$PC3 <- fit_pca$x[,3]
+```
+```{r}
+pca_data$Index <- pca_data$PC1 + pca_data$PC2 + pca_data$PC3
+```
+Oluşturulan bileşen skorları kullanılarak genel bir performans endeksi elde edilmiştir.  
+
+## 1.11 Gözlemlerin Sıralanması  
+
+```{r}
+head(pca_data[order(pca_data$Index, decreasing = TRUE), ])
+```
+Bu sıralama, gözlemlerin Temel Bileşenler Analizi sonucunda elde edilen bileşik performans ölçütüne göre değerlendirilmesine olanak sağlamaktadır.  
+
+## 1.12 Bileşenlerin Görselleştirilmesi  
+
+```{r}
+fviz_pca_var(
+  fit_pca,
+  repel = TRUE
+)
+```
+
+Bu grafik, değişkenlerin bileşenler üzerindeki konumlarını ve aralarındaki ilişkileri görsel olarak sunmaktadır. 
+
+## 1.13 Genel Değerlendirme  
+
+Temel Bileşenler Analizi sonucunda, çok sayıda değişkenin içerdiği bilgi daha az sayıda bileşen altında toplanmıştır. Elde edilen yapı, veri setinin temel varyasyonunu büyük ölçüde açıklamakta ve perakende operasyonlarının genel performansının daha sade ve yorumlanabilir bir biçimde değerlendirilmesine imkân tanımaktadır.

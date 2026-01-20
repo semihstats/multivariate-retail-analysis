@@ -1,0 +1,25 @@
+/* =========================================================
+   DİSKRİMİNANT ANALİZİ - CSV VERİ SETİ
+   ========================================================= */
+
+/* 1) Veri setinin CSV’den içe aktarılması */
+proc import datafile="~/CDA/data.csv"
+    out=work.market
+    dbms=csv
+    replace;
+    getnames=yes;
+run;
+
+/* 2) Karekök dönüşümü ve veri seti hazırlığı */
+data work.market_da;
+    set work.market;
+    sqrt_Online_Order_Percentage = sqrt(Online_Order_Percentage);
+run;
+
+/* 3) Diskriminant Analizi (Chain sınıflarına göre) */
+proc discrim data=work.market_da method=normal pool=yes crossvalidate;
+    class Chain; /* bağımlı kategorik değişken */
+    var Inventory_Turnover Supply_Cost_EUR Customer_Satisfaction 
+        Avg_Transaction_Value_EUR sqrt_Online_Order_Percentage;
+    title "Diskriminant Analizi: Chain Sınıflarına Göre 5 Değişken";
+run;

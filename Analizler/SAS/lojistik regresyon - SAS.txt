@@ -1,0 +1,48 @@
+proc import datafile="~/CDA/ikili_temiz.xlsx"
+    out=work.market
+    dbms=xlsx
+    replace;
+    getnames=yes;
+run;
+
+data work.market_bin;
+    set work.market;
+
+    if Chain = "NordFood" then delete;
+
+    if Chain = "EcoMarket" then Chain_bin = 1;
+    else if Chain = "BaltMart" then Chain_bin = 0;
+
+    sqrt_Online_Order = sqrt(Online_Order_Percentage);
+run;
+
+proc logistic data=work.market_bin descending;
+    model Chain_bin =
+        Inventory_Turnover
+        Customer_Satisfaction
+        Avg_Transaction_Value_EUR
+        sqrt_Online_Order
+        Supply_Cost_EUR
+    / lackfit rsquare;
+run;
+
+proc logistic data=work.market_bin descending;
+    model Chain_bin =
+        Inventory_Turnover
+        Customer_Satisfaction
+        Avg_Transaction_Value_EUR
+        sqrt_Online_Order
+        Supply_Cost_EUR;
+    output out=pred p=pred_prob;
+run;
+
+proc freq data=pred;
+    tables Chain_bin;
+run;
+
+
+proc sgplot data=pred;
+    vbox pred_prob / category=Chain_bin;
+    yaxis label="Tahmin Edilen EcoMarket Olasılığı";
+    xaxis label="Zincir (0=BaltMart, 1=EcoMarket)";
+run;

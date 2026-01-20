@@ -1,0 +1,215 @@
+---
+title: "Temel_istatikler"
+author: "semih"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+## 1. Giriş
+
+Bu çalışmada Estonya'da faaliyet gösteren farklı market zincirlerine (BaltMart, EcoMarket, NordFood) ait mağaza performans verileri kullanılmıştır.\
+Amaç, sürekli değişkenler üzerinden temel çok değişkenli veri analizi yapmak ve normallik varsayımını incelemektir.
+
+Analiz kapsamında: - Veri yapısı incelenmiş, - Sürekli değişkenler seçilmiş, - Tek ve çok değişkenli normallik testleri uygulanmış, - Grafiksel incelemeler yapılmış, - Değişkenler arası ilişkiler korelasyon matrisi ile değerlendirilmiştir.
+
+------------------------------------------------------------------------
+
+## 2. Gerekli Paketler
+
+```{r message=FALSE, warning=FALSE}
+# install.packages(c("tidyverse", "rstatix", "ggpubr", "MVN", "readxl"))
+
+library(tidyverse)
+library(rstatix)
+library(ggpubr)
+library(MVN)
+library(readxl)
+```
+
+## 3. Veri Setinin Yüklenmesi ve Kontrolü
+
+```{r}
+data <- read_excel("estonian_supermarket_efficiency.xlsx")
+
+summary(data)
+str(data)
+colSums(is.na(data))
+
+```
+
+Bu adımda veri setinin genel yapısı, değişken türleri ve eksik gözlemler kontrol edilmiştir.\
+Eksik değerlerin çok değişkenli analizleri etkilememesi için göz önünde bulundurulması gerekir.
+
+## 4. Sürekli Değişkenlerin Seçilmesi
+Kimlik, zaman ve kategorik değişkenler analiz dışında bırakılmıştır.
+```{r}
+numeric_vars <- data %>%
+dplyr::select(
+Store_Size_m2,
+Employees,
+Inventory_Turnover,
+Avg_Delivery_Time_days,
+Supply_Cost_EUR,
+Shelf_Fill_Rate,
+Spoilage_Rate,
+Annual_Sales_EUR,
+Customer_Satisfaction,
+Avg_Transaction_Value_EUR,
+Weekly_Footfall,
+Energy_Cost_Monthly_EUR,
+Online_Order_Percentage,
+Local_Supplier_Percentage
+)
+```
+## 5. Çok Değişkenli Normallik Testi (Shapiro-Wilk)
+```{r}
+mshapiro_test(numeric_vars)
+```
+p < 0.05: Çok değişkenli normallik sağlanmaz  
+p ≥ 0.05: Çok değişkenli normallik varsayımı sağlanır  
+Bu test en fazla 5000 gözlem için uygundur.  
+
+## 6. MVN Paketi ile Normallik Analizi
+```{r}
+mvn_result <- mvn(
+data = numeric_vars,
+mvnTest = "hz",
+multivariatePlot = "qq",
+univariateTest = "SW",
+desc = TRUE
+)
+
+print(mvn_result)
+```
+Henze-Zirkler testi özellikle büyük örneklemler için tercih edilir.  
+Ayrıca çok değişkenli Q-Q grafiği ve her değişken için tekil Shapiro-Wilk testleri sunar.  
+
+## 7. Tek Değişkenli Normallik Testleri
+```{r}
+numeric_vars %>%
+pivot_longer(
+cols = everything(),
+names_to = "degisken",
+values_to = "deger"
+) %>%
+group_by(degisken) %>%
+shapiro_test(deger) %>%
+mutate(
+p = format(p, scientific = FALSE, digits = 6)
+)
+```
+Bu testler her değişkenin tek başına normal dağılıma uyup uymadığını gösterir.
+Tek değişkenli normallik sağlanmasa bile çok değişkenli normallik sağlanabilir.  
+
+## 8. Q-Q Plotlar
+```{r}
+numeric_vars %>%
+pivot_longer(
+cols = everything(),
+names_to = "variable",
+values_to = "value"
+) %>%
+ggqqplot(
+x = "value",
+facet.by = "variable",
+ncol = 4
+) +
+facet_wrap(~variable, scales = "free")
+```
+  
+  
+Noktaların diyagonal çizgiye yakın olması normallik açısından olumlu kabul edilir.  
+
+## 9. Histogramlar  
+
+```{r}
+numeric_vars %>%
+gather(key = "variable", value = "value") %>%
+ggplot(aes(x = value)) +
+geom_histogram(bins = 20, fill = "skyblue", color = "black") +
+facet_wrap(~variable, scales = "free") +
+theme_minimal() +
+labs(
+title = "Değişkenlere Göre Histogramlar",
+x = "",
+y = "Frekans"
+)
+```
+  
+Histogramlar değişkenlerin dağılım yapısını görsel olarak değerlendirmek için kullanılmıştır.  
+
+## 10. Korelasyon Matrisi
+```{r}
+corr_mat <- cor(numeric_vars, use = "pairwise.complete.obs")
+
+corr_df <- as.data.frame(corr_mat) %>%
+rownames_to_column(var = "Var1") %>%
+pivot_longer(-Var1, names_to = "Var2", values_to = "Correlation")
+```
+  
+
+### 10.1 Korelasyon Heatmap  
+
+```{r}
+ggplot(corr_df, aes(x = Var1, y = Var2, fill = Correlation)) +
+geom_tile() +
+scale_fill_gradient2(
+low = "blue", mid = "white", high = "red",
+midpoint = 0, limits = c(-1, 1)
+) +
+theme_minimal() +
+theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+labs(
+title = "Sürekli Değişkenler için Korelasyon Matrisi",
+x = "", y = "", fill = "r"
+)
+```
+    
+### 10.2 Sayısal Değerlerle Korelasyon Matrisi  
+
+```{r}
+ggplot(corr_df, aes(x = Var1, y = Var2, fill = Correlation)) +
+geom_tile() +
+geom_text(aes(label = round(Correlation, 2)), size = 3) +
+scale_fill_gradient2(
+low = "blue", mid = "white", high = "red",
+midpoint = 0, limits = c(-1, 1)
+) +
+theme_minimal() +
+theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+labs(
+title = "Korelasyon Matrisi (Sayısal)",
+x = "", y = "", fill = "r"
+)
+```
+  
+## 11. Kutu Grafikler  
+
+```{r}
+numeric_vars %>%
+pivot_longer(
+cols = everything(),
+names_to = "degisken",
+values_to = "deger"
+) %>%
+ggplot(aes(x = degisken, y = deger)) +
+geom_boxplot(fill = "skyblue", color = "black") +
+facet_wrap(~ degisken, scales = "free") +
+theme_minimal() +
+theme(
+axis.text.x = element_blank(),
+axis.ticks.x = element_blank()
+) +
+labs(
+title = "Değişken Bazlı Kutu Grafikler",
+x = "",
+y = "Değer"
+)
+```
+  
+Kutu grafikler aykırı değerlerin ve dağılım genişliğinin incelenmesine yardımcı olur.  
+
+## 12. Genel Değerlendirme  
+
+Bu çalışmada süpermarket performansına ilişkin sürekli değişkenler üzerinden temel çok değişkenli veri analizi yapılmıştır.
+Elde edilen sonuçlar, ilerleyen aşamalarda MANOVA, PCA veya kümeleme gibi yöntemler için ön analiz niteliği taşımaktadır.

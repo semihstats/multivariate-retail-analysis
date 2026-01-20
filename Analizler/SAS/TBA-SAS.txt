@@ -1,0 +1,30 @@
+/* =========================================================
+   TEMEL BİLEŞENLER ANALİZİ (PCA) - CSV VERİ SETİ
+   ========================================================= */
+
+/* 1) Veri setinin CSV’den içe aktarılması */
+proc import datafile="~/CDA/data.csv"
+    out=work.market
+    dbms=csv
+    replace;
+    getnames=yes;
+run;
+
+/* 2) PCA için veri hazırlığı (eksik gözlemleri çıkar) */
+data work.market_pca;
+    set work.market;
+    if cmiss(of Store_Size_m2 Employees Energy_Cost_Monthly_EUR Supply_Cost_EUR
+              Spoilage_Rate Avg_Delivery_Time_days Customer_Satisfaction Shelf_Fill_Rate) then delete;
+run;
+
+/* 3) Temel bileşenler analizi */
+proc princomp data=work.market_pca out=pca_scores plots=scree(unpackpanel);
+    var Store_Size_m2 Employees Energy_Cost_Monthly_EUR Supply_Cost_EUR
+        Spoilage_Rate Avg_Delivery_Time_days Customer_Satisfaction Shelf_Fill_Rate;
+    title "Temel Bileşenler Analizi: Market Operasyon ve Performans Değişkenleri";
+run;
+
+/* 4) PCA skorlarının örneklenmesi */
+proc print data=pca_scores(obs=10);
+    title "PCA Skorları - İlk 10 Gözlem";
+run;

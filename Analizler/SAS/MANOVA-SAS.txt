@@ -1,0 +1,39 @@
+/* =========================================================
+   MANOVA ANALİZİ - CSV VERİ SETİ İLE
+   ========================================================= */
+
+/* 1) Veri setinin CSV’den içe aktarılması */
+proc import datafile="~/CDA/data.csv"
+    out=work.market
+    dbms=csv
+    replace;
+    getnames=yes;
+run;
+
+/* 2) Kareköklü dönüşüm ve veri seti hazırlığı */
+data work.market_manova;
+    set work.market;
+    sqrt_Online_Order_Percentage = sqrt(Online_Order_Percentage);
+run;
+
+/* ==============================================
+   3) Tek Yönlü MANOVA (Chain)
+   ============================================== */
+proc glm data=work.market_manova;
+    class Chain; /* Market zinciri kategorik değişkeni */
+    model Inventory_Turnover Customer_Satisfaction Avg_Transaction_Value_EUR
+          Supply_Cost_EUR sqrt_Online_Order_Percentage = Chain;
+    manova h=Chain / printe printh;
+    title "One-way MANOVA: Effects of Chain on 5 Variables";
+run;
+
+/* ==============================================
+   4) Çift Yönlü MANOVA (Chain x City)
+   ============================================== */
+proc glm data=work.market_manova;
+    class Chain City;
+    model Inventory_Turnover Customer_Satisfaction Avg_Transaction_Value_EUR
+          Supply_Cost_EUR sqrt_Online_Order_Percentage = Chain|City;
+    manova h=Chain|City / printe printh;
+    title "Two-way MANOVA: Effects of Chain and City on 5 Variables";
+run;
